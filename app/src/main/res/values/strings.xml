@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">AutoCert</string>
+    <string name="brand_tagline">Generate. Personalize. Deliver. Automatically.</string>
+    <string name="brand_description">Automated certificate generation and email delivery platform for universities, event organizers, training centres, and enterprises.</string>
+    <string name="continue_with_google">Continue with Google</string>
+    <string name="auth_security_note">Secured via Google Identity &amp; Firebase Auth. AutoCert never collects or stores Google passwords or OTPs.</string>
+    <string name="create_new_automation">+ Create New Automation</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_create_automation">Create Automation</string>
+    <string name="nav_my_automations">My Automations</string>
+    <string name="nav_templates">Certificate Templates</string>
+    <string name="nav_certificates">Generated Certificates</string>
+    <string name="nav_email_history">Email History</string>
+    <string name="nav_reports">Reports</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_help">Help &amp; Support</string>
+    <string name="nav_logout">Logout</string>
+</resources>

@@ -1,0 +1,178 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated AutoCert user profile, sender email connection metadata, and workspace preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the account owner." },
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "photoUrl": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderEmail": { "type": "string" },
+        "emailProvider": { "type": "string", "enum": ["GMAIL_API", "DEVICE_MAIL"] },
+        "emailConnected": { "type": "boolean" },
+        "defaultCertFormat": { "type": "string", "enum": ["PDF", "PNG"] },
+        "defaultEmailTemplate": { "type": "string" },
+        "dateFormat": { "type": "string" },
+        "timeZone": { "type": "string" },
+        "notifyCompletion": { "type": "boolean" },
+        "notifyFailures": { "type": "boolean" },
+        "notifySecurity": { "type": "boolean" },
+        "demoModeEnabled": { "type": "boolean" },
+        "lastConnectedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "email", "emailProvider", "emailConnected", "createdAt", "updatedAt"]
+    },
+    "AutomationProject": {
+      "title": "AutomationProject",
+      "description": "Certificate generation and email delivery automation configuration and summary metrics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectName": { "type": "string" },
+        "eventName": { "type": "string" },
+        "organizationName": { "type": "string" },
+        "eventDate": { "type": "string" },
+        "status": { "type": "string", "enum": ["DRAFT", "PROCESSING", "PAUSED", "COMPLETED", "CANCELLED", "ARCHIVED"] },
+        "currentStep": { "type": "integer" },
+        "senderName": { "type": "string" },
+        "senderEmail": { "type": "string" },
+        "excelFileName": { "type": "string" },
+        "excelFileSizeBytes": { "type": "integer" },
+        "templateId": { "type": "string" },
+        "templateName": { "type": "string" },
+        "templateSourceType": { "type": "string", "enum": ["BUILTIN", "CUSTOM_IMAGE", "CUSTOM_PDF", "CUSTOM_TEXT"] },
+        "templateUriOrKey": { "type": "string" },
+        "emailSubject": { "type": "string" },
+        "emailBody": { "type": "string" },
+        "attachmentPattern": { "type": "string" },
+        "testEmailVerified": { "type": "boolean" },
+        "totalParticipants": { "type": "integer" },
+        "validParticipants": { "type": "integer" },
+        "certsGenerated": { "type": "integer" },
+        "emailsSent": { "type": "integer" },
+        "emailsFailed": { "type": "integer" },
+        "emailsPending": { "type": "integer" },
+        "mappings": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectName", "status", "currentStep", "createdAt", "updatedAt"]
+    },
+    "ParticipantRecord": {
+      "title": "ParticipantRecord",
+      "description": "Individual spreadsheet participant row with validation state, PDF generation status, and email delivery status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "automationId": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "certificateType": { "type": "string" },
+        "customFields": { "type": "object" },
+        "validationStatus": { "type": "string", "enum": ["VALID", "MISSING_NAME", "INVALID_EMAIL", "DUPLICATE"] },
+        "excluded": { "type": "boolean" },
+        "certStatus": { "type": "string", "enum": ["PENDING", "GENERATED", "FAILED"] },
+        "emailStatus": { "type": "string", "enum": ["PENDING", "QUEUED", "SENT", "FAILED"] },
+        "certFileName": { "type": "string" },
+        "certLocalPath": { "type": "string" },
+        "errorDetails": { "type": "string" },
+        "idempotencyKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "automationId", "validationStatus", "excluded", "certStatus", "emailStatus", "idempotencyKey", "createdAt", "updatedAt"]
+    },
+    "CertificateTemplate": {
+      "title": "CertificateTemplate",
+      "description": "Reusable certificate template design and default placeholder mapping coordinates.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["BUILTIN", "CUSTOM_IMAGE", "CUSTOM_PDF", "CUSTOM_TEXT"] },
+        "builtInKey": { "type": "string" },
+        "localUri": { "type": "string" },
+        "orientation": { "type": "string", "enum": ["LANDSCAPE", "PORTRAIT"] },
+        "widthPx": { "type": "integer" },
+        "heightPx": { "type": "integer" },
+        "defaultMappings": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "category", "sourceType", "orientation", "widthPx", "heightPx", "createdAt", "updatedAt"]
+    },
+    "GeneratedCertificate": {
+      "title": "GeneratedCertificate",
+      "description": "Metadata record of an individual generated certificate PDF.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "automationId": { "type": "string" },
+        "projectName": { "type": "string" },
+        "eventName": { "type": "string" },
+        "participantId": { "type": "string" },
+        "participantName": { "type": "string" },
+        "participantEmail": { "type": "string" },
+        "certificateType": { "type": "string" },
+        "fileName": { "type": "string" },
+        "localPdfPath": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "automationId", "projectName", "participantId", "participantName", "fileName", "createdAt"]
+    },
+    "EmailLog": {
+      "title": "EmailLog",
+      "description": "Permanent audit trail entry for every email dispatch attempt.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "automationId": { "type": "string" },
+        "certificateId": { "type": "string" },
+        "participantId": { "type": "string" },
+        "participantName": { "type": "string" },
+        "recipientEmail": { "type": "string" },
+        "subject": { "type": "string" },
+        "attachmentName": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "QUEUED", "SENT", "FAILED"] },
+        "provider": { "type": "string" },
+        "errorDetails": { "type": "string" },
+        "idempotencyKey": { "type": "string" },
+        "sentAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "automationId", "participantId", "recipientEmail", "subject", "status", "provider", "idempotencyKey", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile, sender email config, and preferences isolated per authenticated UID."
+    },
+    "/users/{userId}/automations/{automationId}": {
+      "schema": { "$ref": "#/entities/AutomationProject" },
+      "description": "User-owned certificate automation projects."
+    },
+    "/users/{userId}/automations/{automationId}/participants/{participantId}": {
+      "schema": { "$ref": "#/entities/ParticipantRecord" },
+      "description": "Participant rows belonging to a user's automation project."
+    },
+    "/users/{userId}/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/CertificateTemplate" },
+      "description": "User's reusable certificate template library."
+    },
+    "/users/{userId}/certificates/{certificateId}": {
+      "schema": { "$ref": "#/entities/GeneratedCertificate" },
+      "description": "Generated personalized certificates owned by the user."
+    },
+    "/users/{userId}/emailLogs/{logId}": {
+      "schema": { "$ref": "#/entities/EmailLog" },
+      "description": "Permanent email dispatch audit log entries owned by the user."
+    }
+  }
+}

@@ -1,0 +1,352 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidBoundedTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('senderName' in data) || (data.senderName is string && data.senderName.size() <= 120)) &&
+             (!('senderEmail' in data) || (data.senderEmail is string && data.senderEmail.size() <= 200)) &&
+             data.emailProvider in ['GMAIL_API', 'DEVICE_MAIL'] &&
+             data.emailConnected is bool &&
+             (!('defaultCertFormat' in data) || data.defaultCertFormat in ['PDF', 'PNG']) &&
+             (!('defaultEmailTemplate' in data) || (data.defaultEmailTemplate is string && data.defaultEmailTemplate.size() <= 4000)) &&
+             (!('dateFormat' in data) || (data.dateFormat is string && data.dateFormat.size() <= 40)) &&
+             (!('timeZone' in data) || (data.timeZone is string && data.timeZone.size() <= 60)) &&
+             (!('notifyCompletion' in data) || data.notifyCompletion is bool) &&
+             (!('notifyFailures' in data) || data.notifyFailures is bool) &&
+             (!('notifySecurity' in data) || data.notifySecurity is bool) &&
+             (!('demoModeEnabled' in data) || data.demoModeEnabled is bool) &&
+             (!('lastConnectedAt' in data) || isValidBoundedTimestamp(data.lastConnectedAt));
+    }
+
+    function isValidAutomation(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 150 &&
+             (!('eventName' in data) || (data.eventName is string && data.eventName.size() <= 150)) &&
+             (!('organizationName' in data) || (data.organizationName is string && data.organizationName.size() <= 150)) &&
+             (!('eventDate' in data) || (data.eventDate is string && data.eventDate.size() <= 60)) &&
+             data.status in ['DRAFT', 'PROCESSING', 'PAUSED', 'COMPLETED', 'CANCELLED', 'ARCHIVED'] &&
+             data.currentStep is int && data.currentStep >= 1 && data.currentStep <= 8 &&
+             (!('senderName' in data) || (data.senderName is string && data.senderName.size() <= 120)) &&
+             (!('senderEmail' in data) || (data.senderEmail is string && data.senderEmail.size() <= 200)) &&
+             (!('excelFileName' in data) || (data.excelFileName is string && data.excelFileName.size() <= 255)) &&
+             (!('excelFileSizeBytes' in data) || (data.excelFileSizeBytes is int && data.excelFileSizeBytes >= 0)) &&
+             (!('templateId' in data) || (data.templateId is string && data.templateId.size() <= 128)) &&
+             (!('templateName' in data) || (data.templateName is string && data.templateName.size() <= 150)) &&
+             (!('templateSourceType' in data) || data.templateSourceType in ['BUILTIN', 'CUSTOM_IMAGE', 'CUSTOM_PDF', 'CUSTOM_TEXT']) &&
+             (!('templateUriOrKey' in data) || (data.templateUriOrKey is string && data.templateUriOrKey.size() <= 1000)) &&
+             (!('emailSubject' in data) || (data.emailSubject is string && data.emailSubject.size() <= 300)) &&
+             (!('emailBody' in data) || (data.emailBody is string && data.emailBody.size() <= 8000)) &&
+             (!('attachmentPattern' in data) || (data.attachmentPattern is string && data.attachmentPattern.size() <= 200)) &&
+             (!('testEmailVerified' in data) || data.testEmailVerified is bool) &&
+             (!('totalParticipants' in data) || (data.totalParticipants is int && data.totalParticipants >= 0)) &&
+             (!('validParticipants' in data) || (data.validParticipants is int && data.validParticipants >= 0)) &&
+             (!('certsGenerated' in data) || (data.certsGenerated is int && data.certsGenerated >= 0)) &&
+             (!('emailsSent' in data) || (data.emailsSent is int && data.emailsSent >= 0)) &&
+             (!('emailsFailed' in data) || (data.emailsFailed is int && data.emailsFailed >= 0)) &&
+             (!('emailsPending' in data) || (data.emailsPending is int && data.emailsPending >= 0)) &&
+             (!('mappings' in data) || (data.mappings is list && data.mappings.size() <= 20));
+    }
+
+    function isValidParticipant(data, userId, automationId) {
+      return data.userId is string && data.userId == userId &&
+             data.automationId is string && data.automationId == automationId &&
+             (!('name' in data) || (data.name is string && data.name.size() <= 150)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+             (!('certificateType' in data) || (data.certificateType is string && data.certificateType.size() <= 100)) &&
+             (!('customFields' in data) || data.customFields is map) &&
+             data.validationStatus in ['VALID', 'MISSING_NAME', 'INVALID_EMAIL', 'DUPLICATE'] &&
+             data.excluded is bool &&
+             data.certStatus in ['PENDING', 'GENERATED', 'FAILED'] &&
+             data.emailStatus in ['PENDING', 'QUEUED', 'SENT', 'FAILED'] &&
+             (!('certFileName' in data) || (data.certFileName is string && data.certFileName.size() <= 255)) &&
+             (!('certLocalPath' in data) || (data.certLocalPath is string && data.certLocalPath.size() <= 1000)) &&
+             (!('errorDetails' in data) || (data.errorDetails is string && data.errorDetails.size() <= 1000)) &&
+             data.idempotencyKey is string && data.idempotencyKey.size() >= 1 && data.idempotencyKey.size() <= 200;
+    }
+
+    function isValidTemplate(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.sourceType in ['BUILTIN', 'CUSTOM_IMAGE', 'CUSTOM_PDF', 'CUSTOM_TEXT'] &&
+             (!('builtInKey' in data) || (data.builtInKey is string && data.builtInKey.size() <= 100)) &&
+             (!('localUri' in data) || (data.localUri is string && data.localUri.size() <= 1000)) &&
+             data.orientation in ['LANDSCAPE', 'PORTRAIT'] &&
+             data.widthPx is int && data.widthPx >= 100 && data.widthPx <= 10000 &&
+             data.heightPx is int && data.heightPx >= 100 && data.heightPx <= 10000 &&
+             (!('defaultMappings' in data) || (data.defaultMappings is list && data.defaultMappings.size() <= 20));
+    }
+
+    function isValidCertificate(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.automationId is string && data.automationId.size() >= 1 && data.automationId.size() <= 128 &&
+             data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 150 &&
+             (!('eventName' in data) || (data.eventName is string && data.eventName.size() <= 150)) &&
+             data.participantId is string && data.participantId.size() >= 1 && data.participantId.size() <= 128 &&
+             data.participantName is string && data.participantName.size() >= 1 && data.participantName.size() <= 150 &&
+             (!('participantEmail' in data) || (data.participantEmail is string && data.participantEmail.size() <= 200)) &&
+             (!('certificateType' in data) || (data.certificateType is string && data.certificateType.size() <= 100)) &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255 &&
+             (!('localPdfPath' in data) || (data.localPdfPath is string && data.localPdfPath.size() <= 1000));
+    }
+
+    function isValidEmailLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.automationId is string && data.automationId.size() >= 1 && data.automationId.size() <= 128 &&
+             (!('certificateId' in data) || (data.certificateId is string && data.certificateId.size() <= 128)) &&
+             data.participantId is string && data.participantId.size() >= 1 && data.participantId.size() <= 128 &&
+             (!('participantName' in data) || (data.participantName is string && data.participantName.size() <= 150)) &&
+             data.recipientEmail is string && data.recipientEmail.size() >= 1 && data.recipientEmail.size() <= 200 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 300 &&
+             (!('attachmentName' in data) || (data.attachmentName is string && data.attachmentName.size() <= 255)) &&
+             data.status in ['PENDING', 'QUEUED', 'SENT', 'FAILED'] &&
+             data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 60 &&
+             (!('errorDetails' in data) || (data.errorDetails is string && data.errorDetails.size() <= 1000)) &&
+             data.idempotencyKey is string && data.idempotencyKey.size() >= 1 && data.idempotencyKey.size() <= 200 &&
+             (!('sentAt' in data) || isValidBoundedTimestamp(data.sentAt));
+    }
+
+    // --- COLLECTION RULES ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'emailProvider', 'emailConnected', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'photoUrl', 'senderName', 'senderEmail',
+                         'emailProvider', 'emailConnected', 'defaultCertFormat', 'defaultEmailTemplate',
+                         'dateFormat', 'timeZone', 'notifyCompletion', 'notifyFailures', 'notifySecurity',
+                         'demoModeEnabled', 'lastConnectedAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidBoundedTimestamp(incoming().createdAt) &&
+                       isValidBoundedTimestamp(incoming().updatedAt) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidBoundedTimestamp(incoming().updatedAt) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'photoUrl', 'senderName', 'senderEmail',
+                         'emailProvider', 'emailConnected', 'defaultCertFormat', 'defaultEmailTemplate',
+                         'dateFormat', 'timeZone', 'notifyCompletion', 'notifyFailures', 'notifySecurity',
+                         'demoModeEnabled', 'lastConnectedAt', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+
+      // User's Automations
+      match /automations/{automationId} {
+        allow get: if isOwner(userId) && isValidId(automationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(automationId) &&
+                         incoming().keys().hasAll(['userId', 'projectName', 'status', 'currentStep', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'projectName', 'eventName', 'organizationName', 'eventDate',
+                           'status', 'currentStep', 'senderName', 'senderEmail', 'excelFileName',
+                           'excelFileSizeBytes', 'templateId', 'templateName', 'templateSourceType',
+                           'templateUriOrKey', 'emailSubject', 'emailBody', 'attachmentPattern',
+                           'testEmailVerified', 'totalParticipants', 'validParticipants', 'certsGenerated',
+                           'emailsSent', 'emailsFailed', 'emailsPending', 'mappings', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidBoundedTimestamp(incoming().createdAt) &&
+                         isValidBoundedTimestamp(incoming().updatedAt) &&
+                         isValidAutomation(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(automationId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidBoundedTimestamp(incoming().updatedAt) &&
+                         isValidAutomation(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'projectName', 'eventName', 'organizationName', 'eventDate',
+                           'status', 'currentStep', 'senderName', 'senderEmail', 'excelFileName',
+                           'excelFileSizeBytes', 'templateId', 'templateName', 'templateSourceType',
+                           'templateUriOrKey', 'emailSubject', 'emailBody', 'attachmentPattern',
+                           'testEmailVerified', 'totalParticipants', 'validParticipants', 'certsGenerated',
+                           'emailsSent', 'emailsFailed', 'emailsPending', 'mappings', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(automationId);
+
+        // Participants under an Automation
+        match /participants/{participantId} {
+          allow get: if isOwner(userId) && isValidId(automationId) && isValidId(participantId);
+          allow list: if isOwner(userId) && isValidId(automationId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(automationId) &&
+                           isValidId(participantId) &&
+                           incoming().keys().hasAll([
+                             'userId', 'automationId', 'validationStatus', 'excluded',
+                             'certStatus', 'emailStatus', 'idempotencyKey', 'createdAt', 'updatedAt'
+                           ]) &&
+                           incoming().keys().hasOnly([
+                             'userId', 'automationId', 'name', 'email', 'certificateType',
+                             'customFields', 'validationStatus', 'excluded', 'certStatus',
+                             'emailStatus', 'certFileName', 'certLocalPath', 'errorDetails',
+                             'idempotencyKey', 'createdAt', 'updatedAt'
+                           ]) &&
+                           isValidBoundedTimestamp(incoming().createdAt) &&
+                           isValidBoundedTimestamp(incoming().updatedAt) &&
+                           isValidParticipant(incoming(), userId, automationId);
+
+          allow update: if isOwner(userId) &&
+                           isValidId(automationId) &&
+                           isValidId(participantId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().automationId == existing().automationId &&
+                           incoming().idempotencyKey == existing().idempotencyKey &&
+                           incoming().createdAt == existing().createdAt &&
+                           isValidBoundedTimestamp(incoming().updatedAt) &&
+                           isValidParticipant(incoming(), userId, automationId) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'name', 'email', 'certificateType', 'customFields',
+                             'validationStatus', 'excluded', 'certStatus', 'emailStatus',
+                             'certFileName', 'certLocalPath', 'errorDetails', 'updatedAt'
+                           ]);
+
+          allow delete: if isOwner(userId) && isValidId(automationId) && isValidId(participantId);
+        }
+      }
+
+      // Reusable Certificate Templates
+      match /templates/{templateId} {
+        allow get: if isOwner(userId) && isValidId(templateId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(templateId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'category', 'sourceType', 'orientation',
+                           'widthPx', 'heightPx', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'category', 'sourceType', 'builtInKey',
+                           'localUri', 'orientation', 'widthPx', 'heightPx',
+                           'defaultMappings', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidBoundedTimestamp(incoming().createdAt) &&
+                         isValidBoundedTimestamp(incoming().updatedAt) &&
+                         isValidTemplate(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(templateId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidBoundedTimestamp(incoming().updatedAt) &&
+                         isValidTemplate(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'category', 'sourceType', 'builtInKey',
+                           'localUri', 'orientation', 'widthPx', 'heightPx',
+                           'defaultMappings', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(templateId);
+      }
+
+      // Generated Certificates
+      match /certificates/{certificateId} {
+        allow get: if isOwner(userId) && isValidId(certificateId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(certificateId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'automationId', 'projectName', 'participantId',
+                           'participantName', 'fileName', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'automationId', 'projectName', 'eventName',
+                           'participantId', 'participantName', 'participantEmail',
+                           'certificateType', 'fileName', 'localPdfPath', 'createdAt'
+                         ]) &&
+                         isValidBoundedTimestamp(incoming().createdAt) &&
+                         isValidCertificate(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(certificateId);
+      }
+
+      // Permanent Email Audit Trail
+      match /emailLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'automationId', 'participantId', 'recipientEmail',
+                           'subject', 'status', 'provider', 'idempotencyKey', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'automationId', 'certificateId', 'participantId',
+                           'participantName', 'recipientEmail', 'subject', 'attachmentName',
+                           'status', 'provider', 'errorDetails', 'idempotencyKey', 'sentAt', 'createdAt'
+                         ]) &&
+                         isValidBoundedTimestamp(incoming().createdAt) &&
+                         isValidEmailLog(incoming(), userId);
+
+        // Terminal state lock: SENT audit logs cannot be modified
+        allow update: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         existing().status != 'SENT' &&
+                         incoming().userId == existing().userId &&
+                         incoming().automationId == existing().automationId &&
+                         incoming().participantId == existing().participantId &&
+                         incoming().idempotencyKey == existing().idempotencyKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidEmailLog(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'status', 'errorDetails', 'sentAt', 'certificateId', 'attachmentName'
+                         ]);
+
+        allow delete: if false;
+      }
+    }
+  }
+}
